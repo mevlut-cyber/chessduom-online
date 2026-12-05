@@ -52,6 +52,16 @@ interface AuthContextValue {
   applyServerUser: (serverUser: UserAccount) => void;
 }
 
+async function fetchJsonWithTimeout(url: string, options: RequestInit, timeoutMs = 25000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -79,11 +89,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = useCallback(async (payload: LoginPayload): Promise<AuthResult> => {
     try {
-      const resp = await fetch(`${API_URL}/api/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      const resp = await fetchJsonWithTimeout(
+        `${API_URL}/api/login`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+        25000
+      );
       const data = (await resp.json()) as AuthResult;
       if (data.ok && data.user) {
         setUser(data.user);
@@ -101,18 +115,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       return {
         ok: false,
-        error: 'Sunucuya bağlanılamadı. Lütfen oyun sunucusunun çalıştığından emin olun.',
+        error: 'Sunucuya bağlanılamadı veya yanıt gecikti. 10 saniye sonra tekrar deneyin.',
       };
     }
   }, []);
 
   const register = useCallback(async (payload: RegisterPayload): Promise<AuthResult> => {
     try {
-      const resp = await fetch(`${API_URL}/api/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      const resp = await fetchJsonWithTimeout(
+        `${API_URL}/api/register`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+        25000
+      );
       const data = (await resp.json()) as AuthResult;
       if (data.ok) {
         // E-posta doğrulaması gerekiyorsa henüz oturum açılmaz
@@ -126,7 +144,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       return {
         ok: false,
-        error: 'Sunucuya bağlanılamadı. Lütfen oyun sunucusunun çalıştığından emin olun.',
+        error: 'Sunucu yanıt vermedi (Render uyanıyor olabilir). Lütfen birkaç saniye sonra tekrar deneyin.',
       };
     }
   }, []);

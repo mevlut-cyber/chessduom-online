@@ -234,11 +234,9 @@ function handleLogin(req, res) {
   const result = dataStore.login(req.body ?? {});
   if (!result.ok) {
     if (result.code === 'EMAIL_NOT_VERIFIED') {
-      const devMode = !isSmtpConfigured();
-      const devVerificationUrl =
-        devMode && result.verificationToken
-          ? buildVerificationUrl(result.verificationToken)
-          : undefined;
+      const devVerificationUrl = result.verificationToken
+        ? buildVerificationUrl(result.verificationToken)
+        : undefined;
       if (devVerificationUrl) {
         log(`Doğrulanmamış giriş denemesi (${result.username}) → ${devVerificationUrl}`);
       }
@@ -247,8 +245,8 @@ function handleLogin(req, res) {
         code: result.code,
         error: result.error,
         email: result.email,
-        devMode,
-        devVerificationUrl,
+        devMode: !isSmtpConfigured(),
+        devVerificationUrl: !isSmtpConfigured() ? devVerificationUrl : undefined,
       });
     }
     return res.status(401).json(result);

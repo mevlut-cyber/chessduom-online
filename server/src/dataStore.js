@@ -25,7 +25,7 @@ const OFFICIAL_TEAM_ID = 'chessduom-resmi';
  * Merkezi Yönetici Kullanıcı Adları (büyük/küçük harf duyarsız)
  * İleride yeni admin eklemek veya çıkarmak için yalnızca bu diziyi güncellemek yeterlidir.
  */
-export const ADMIN_USERNAMES = ['mevlut', 'özge', 'ozge'];
+export const ADMIN_USERNAMES = ['mevlut', 'mevlüt', 'özge', 'ozge'];
 
 export const normalizeUsername = (name) => String(name ?? '').trim().toLocaleLowerCase('tr-TR');
 

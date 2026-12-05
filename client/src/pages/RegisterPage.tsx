@@ -88,11 +88,11 @@ export const RegisterPage: React.FC = () => {
             <div className="mt-5 rounded-xl border border-[#d4af37]/45 bg-[#252116] p-4 text-left">
               <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[#e8c65e] uppercase">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>Yerel Geliştirici Modu — Test Aktivasyon Linki</span>
+                <span>Hızlı Aktivasyon Bağlantısı</span>
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-[#c6c0b3]">
-                SMTP ayarları yapılmadığı için doğrulama bağlantısı anında test etmen amacıyla
-                aşağıda ve sunucu terminalinde paylaşıldı:
+                E-posta kutuna ulaşmadıysa (veya sunucu SMTP portu kısıtlıysa) aşağıdaki butona
+                tıklayarak hesabını anında aktifleştirebilirsin:
               </p>
               {localRoute ? (
                 <Link

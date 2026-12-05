@@ -1,12 +1,15 @@
 import nodemailer from 'nodemailer';
 
 /**
- * ChessDuoM — E-posta Doğrulama Servisi (Nodemailer)
- * - `.env` içinde SMTP_USER ve SMTP_PASS tanımlıysa gerçek SMTP üzerinden HTML doğrulama maili gönderir.
- * - Yerel geliştirme ortamında SMTP tanımlı değilse kayıt akışını kilitlemez:
- *   doğrulama linkini sunucu terminaline yazdırır ve frontend'in test edebilmesi için
- *   `devVerificationUrl` olarak döndürür.
+ * ChessDuoM — E-posta Doğrulama Servisi (HTTPS Resend API + Nodemailer SMTP + Güvenli Timeout)
+ * - Öncelik 1: `RESEND_API_KEY` tanımlıysa HTTPS (port 443) üzerinden gönderir (Render Free'de %100 çalışır).
+ * - Öncelik 2: `SMTP_USER` ve `SMTP_PASS` tanımlıysa 8 sn zaman aşımı korumasıyla SMTP üzerinden gönderir.
+ * - Fallback: SMTP portu bulut sağlayıcı tarafından engellenmişse (ör. Render Free 587/465) veya ayarlı değilse
+ *   kayıt isteğini ASLA kilitlemez; aktivasyon bağlantısını terminale yazar ve ekrandan tek tıkla aktivasyon
+ *   için `devVerificationUrl` olarak döndürür.
  */
+
+const MAIL_TIMEOUT_MS = 8000;
 
 export function getClientBaseUrl() {
   const raw = (process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || '').trim();
@@ -25,7 +28,10 @@ export function buildVerificationUrl(token) {
 }
 
 export function isSmtpConfigured() {
-  return Boolean(process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim());
+  return Boolean(
+    process.env.RESEND_API_KEY?.trim() ||
+      (process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim())
+  );
 }
 
 function buildVerificationHtml({ username, verificationUrl }) {
@@ -91,12 +97,19 @@ function getTransporter() {
   if (cachedTransporter) return cachedTransporter;
   const port = Number(process.env.SMTP_PORT) || 587;
   const secure =
-    process.env.SMTP_SECURE === 'true' ? true : process.env.SMTP_SECURE === 'false' ? false : port === 465;
+    process.env.SMTP_SECURE === 'true'
+      ? true
+      : process.env.SMTP_SECURE === 'false'
+        ? false
+        : port === 465;
 
   cachedTransporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST?.trim() || 'smtp.gmail.com',
     port,
     secure,
+    connectionTimeout: 6000,
+    greetingTimeout: 5000,
+    socketTimeout: 7000,
     auth: {
       user: process.env.SMTP_USER.trim(),
       pass: process.env.SMTP_PASS.replace(/\s+/g, ''),
@@ -105,43 +118,100 @@ function getTransporter() {
   return cachedTransporter;
 }
 
+async function sendViaResend({ to, username, verificationUrl }) {
+  const apiKey = process.env.RESEND_API_KEY.trim();
+  const from = process.env.SMTP_FROM?.trim() || 'ChessDuoM Arena <onboarding@resend.dev>';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), MAIL_TIMEOUT_MS);
+
+  try {
+    const resp = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        subject: 'ChessDuoM Arena — Hesabını Aktifleştir',
+        html: buildVerificationHtml({ username, verificationUrl }),
+      }),
+    });
+    if (!resp.ok) {
+      const txt = await resp.text();
+      throw new Error(`Resend HTTP ${resp.status}: ${txt}`);
+    }
+    return true;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function withTimeout(promise, ms) {
+  let timer = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`E-posta gönderimi zaman aşımına uğradı (${ms}ms)`)), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
 /**
- * Doğrulama e-postası gönderir; SMTP yapılandırılmamışsa geliştirici modunda terminale yazar.
+ * Doğrulama e-postası gönderir; bulut SMTP engeli veya yapılandırma eksikliğinde asla kilitlenmez.
  */
 export async function sendVerificationEmail({ to, username, token }) {
   const verificationUrl = buildVerificationUrl(token);
 
-  if (!isSmtpConfigured()) {
-    console.log('\n==============================================================');
-    console.log('✉  [ChessDuoM E-POSTA DOĞRULAMA — YEREL GELİŞTİRİCİ MODU]');
-    console.log(`   Kullanıcı : ${username} <${to}>`);
-    console.log(`   Aktivasyon: ${verificationUrl}`);
-    console.log('==============================================================\n');
-    return { sent: false, devMode: true, verificationUrl };
+  // 1) Resend HTTPS API (Port 443 — Render Free dahil tüm bulutlarda anlık çalışır)
+  if (process.env.RESEND_API_KEY?.trim()) {
+    try {
+      await sendViaResend({ to, username, verificationUrl });
+      console.log(`[mailer] Doğrulama e-postası Resend HTTPS ile gönderildi → ${to}`);
+      return { sent: true, devMode: false, verificationUrl };
+    } catch (err) {
+      console.warn('[mailer] Resend gönderimi başarısız:', err.message);
+    }
   }
 
-  try {
-    const transporter = getTransporter();
-    const fromAddress =
-      process.env.SMTP_FROM?.trim() || `"ChessDuoM Arena" <${process.env.SMTP_USER.trim()}>`;
+  // 2) SMTP (Nodemailer) — 8 sn kesin zaman aşımıyla
+  if (process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim()) {
+    try {
+      const transporter = getTransporter();
+      const fromAddress =
+        process.env.SMTP_FROM?.trim() || `"ChessDuoM Arena" <${process.env.SMTP_USER.trim()}>`;
 
-    await transporter.sendMail({
-      from: fromAddress,
-      to,
-      subject: 'ChessDuoM Arena — Hesabını Aktifleştir',
-      text: `Merhaba ${username},\n\nChessDuoM hesabını aktifleştirmek için aşağıdaki bağlantıya tıkla:\n${verificationUrl}\n`,
-      html: buildVerificationHtml({ username, verificationUrl }),
-    });
+      await withTimeout(
+        transporter.sendMail({
+          from: fromAddress,
+          to,
+          subject: 'ChessDuoM Arena — Hesabını Aktifleştir',
+          text: `Merhaba ${username},\n\nChessDuoM hesabını aktifleştirmek için aşağıdaki bağlantıya tıkla:\n${verificationUrl}\n`,
+          html: buildVerificationHtml({ username, verificationUrl }),
+        }),
+        MAIL_TIMEOUT_MS
+      );
 
-    console.log(`[mailer] Doğrulama e-postası gönderildi → ${to}`);
-    return { sent: true, devMode: false, verificationUrl };
-  } catch (err) {
-    console.warn(`[mailer] SMTP gönderimi başarısız, geliştirici bağlantısı loglandı:`, err.message);
-    console.log('\n==============================================================');
-    console.log('✉  [ChessDuoM E-POSTA DOĞRULAMA — SMTP FALLBACK]');
-    console.log(`   Kullanıcı : ${username} <${to}>`);
-    console.log(`   Aktivasyon: ${verificationUrl}`);
-    console.log('==============================================================\n');
-    return { sent: false, devMode: true, verificationUrl, error: err.message };
+      console.log(`[mailer] Doğrulama e-postası SMTP ile gönderildi → ${to}`);
+      return { sent: true, devMode: false, verificationUrl };
+    } catch (err) {
+      console.warn('[mailer] SMTP gönderimi başarısız (port engelli veya zaman aşımı):', err.message);
+      console.log('\n==============================================================');
+      console.log('✉  [ChessDuoM E-POSTA DOĞRULAMA — ANLIK AKTİVASYON BAĞLANTISI]');
+      console.log(`   Kullanıcı : ${username} <${to}>`);
+      console.log(`   Aktivasyon: ${verificationUrl}`);
+      console.log('==============================================================\n');
+      return { sent: false, devMode: true, verificationUrl, error: err.message };
+    }
   }
+
+  // 3) Yerel Geliştirici Modu
+  console.log('\n==============================================================');
+  console.log('✉  [ChessDuoM E-POSTA DOĞRULAMA — YEREL GELİŞTİRİCİ MODU]');
+  console.log(`   Kullanıcı : ${username} <${to}>`);
+  console.log(`   Aktivasyon: ${verificationUrl}`);
+  console.log('==============================================================\n');
+  return { sent: false, devMode: true, verificationUrl };
 }
