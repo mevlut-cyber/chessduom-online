@@ -1,0 +1,16 @@
+{
+  "name": "chessduom-online",
+  "version": "2.0.0",
+  "private": true,
+  "description": "ChessDuoM Arena — İstemci (Vite/React) + Sunucu (Express/Socket.io)",
+  "scripts": {
+    "dev": "concurrently -k -n SUNUCU,ISTEMCI -c yellow,cyan \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "install:all": "npm install && npm install --prefix server && npm install --prefix client",
+    "build": "npm run build --prefix client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

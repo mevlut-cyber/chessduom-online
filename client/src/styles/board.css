@@ -1,0 +1,158 @@
+@import 'chessground/assets/chessground.base.css';
+@import 'chessground/assets/chessground.cburnett.css';
+
+/* ChessDuoM — Özelleştirilebilir Lichess Tahta Temaları */
+.chessduom-board-shell .cg-wrap {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  display: block;
+}
+
+.chessduom-board-shell cg-board {
+  border-radius: 6px;
+  background-size: 25% 25%;
+}
+
+/* 1. ChessDuoM Siyah & Altın */
+.chessduom-board-shell.board-theme-obsidian-gold cg-board {
+  background-color: #dfd3b9;
+  background-image: repeating-conic-gradient(
+    #5a5042 0% 25%,
+    #dfd3b9 0% 50%
+  );
+  background-size: 25% 25%;
+}
+
+/* 2. Lichess Klasik Kahve (Varsayılan — a8 ve h1 açık, a1 ve h8 koyu) */
+.chessduom-board-shell.board-theme-classic-brown cg-board {
+  background-color: #f0d9b5;
+  background-image: repeating-conic-gradient(
+    #b58863 0% 25%,
+    #f0d9b5 0% 50%
+  );
+  background-size: 25% 25%;
+}
+
+/* 3. Turnuva Yeşili */
+.chessduom-board-shell.board-theme-tournament-green cg-board {
+  background-color: #eeeed2;
+  background-image: repeating-conic-gradient(
+    #769656 0% 25%,
+    #eeeed2 0% 50%
+  );
+  background-size: 25% 25%;
+}
+
+/* 4. Gece Mavisi */
+.chessduom-board-shell.board-theme-midnight-blue cg-board {
+  background-color: #dee3e6;
+  background-image: repeating-conic-gradient(
+    #4f6b88 0% 25%,
+    #dee3e6 0% 50%
+  );
+  background-size: 25% 25%;
+}
+
+/* Son hamle vurgusu: ChessDuoM altın sarısı (#d4af37) */
+.chessduom-board-shell cg-board square.last-move {
+  background-color: rgba(212, 175, 55, 0.44);
+}
+
+/* Seçili taş karesi */
+.chessduom-board-shell cg-board square.selected {
+  background-color: rgba(212, 175, 55, 0.56);
+}
+
+/* Yasal hedef kare noktası */
+.chessduom-board-shell cg-board square.move-dest {
+  background: radial-gradient(
+    rgba(22, 21, 18, 0.36) 20%,
+    rgba(22, 21, 18, 0.44) 22%,
+    rgba(0, 0, 0, 0) 24%
+  );
+}
+
+.chessduom-board-shell cg-board square.move-dest:hover {
+  background: rgba(212, 175, 55, 0.34);
+}
+
+/* Taş alma hedef karesi köşe halkası */
+.chessduom-board-shell cg-board square.oc.move-dest {
+  background: radial-gradient(
+    transparent 0%,
+    transparent 77%,
+    rgba(22, 21, 18, 0.42) 79%
+  );
+}
+
+.chessduom-board-shell cg-board square.oc.move-dest:hover {
+  background: rgba(212, 175, 55, 0.38);
+}
+
+/* Şah çekildiğinde belirgin kırmızı kare uyarısı */
+.chessduom-board-shell cg-board square.check {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 32, 32, 0.98) 0%,
+    rgba(225, 16, 16, 0.92) 32%,
+    rgba(175, 0, 0, 0.45) 72%,
+    rgba(150, 0, 0, 0) 100%
+  );
+  box-shadow: inset 0 0 14px rgba(255, 45, 45, 0.85);
+}
+
+/* Koordinat etiketleri (Lichess köşe yerleşimi: 1-8 sol-üst, a-h sağ-alt) */
+.chessduom-board-shell .cg-wrap coords {
+  font-weight: 700;
+  font-size: 11px;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  opacity: 0.92;
+  text-shadow: none;
+}
+
+.chessduom-board-shell .cg-wrap coords.ranks {
+  top: 0;
+  left: 4px;
+  height: 100%;
+  width: 14px;
+}
+
+.chessduom-board-shell .cg-wrap coords.ranks coord {
+  transform: none;
+  padding-top: 3px;
+  line-height: 1;
+  text-align: left;
+}
+
+.chessduom-board-shell .cg-wrap coords.files {
+  bottom: 2px;
+  left: 0;
+  width: 100%;
+  height: 14px;
+  text-transform: lowercase;
+}
+
+.chessduom-board-shell .cg-wrap coords.files coord {
+  text-align: right;
+  padding-right: 4px;
+  line-height: 1;
+}
+
+.chessduom-board-shell .orientation-white .ranks :nth-child(odd),
+.chessduom-board-shell .orientation-white .files :nth-child(odd),
+.chessduom-board-shell .orientation-black .ranks :nth-child(even),
+.chessduom-board-shell .orientation-black .files :nth-child(even) {
+  color: rgba(246, 239, 224, 0.92);
+}
+
+.chessduom-board-shell .orientation-white .ranks :nth-child(even),
+.chessduom-board-shell .orientation-white .files :nth-child(even),
+.chessduom-board-shell .orientation-black .ranks :nth-child(odd),
+.chessduom-board-shell .orientation-black .files :nth-child(odd) {
+  color: rgba(48, 42, 34, 0.88);
+}
+
+.chessduom-board-shell cg-board piece {
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3));
+}
